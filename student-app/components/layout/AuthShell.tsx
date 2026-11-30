@@ -22,7 +22,12 @@ export function AuthShell({
       className="flex-1 bg-surface"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: insets.bottom + 32 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: insets.bottom + 32 }}
+      >
         <View className="px-6">
           <View className="mb-8 items-center">
             <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary" style={shadow.card}>

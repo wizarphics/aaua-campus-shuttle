@@ -196,7 +196,7 @@ window.__initCampusMap = function () {
   campusMap = new google.maps.Map(document.getElementById('map'), {
     center: { lat: initial.center.latitude, lng: initial.center.longitude },
     zoom: zoomFor(initial.center.latitudeDelta),
-    mapTypeId: 'roadmap',
+    mapTypeId: 'hybrid',
     gestureHandling: 'greedy',
     clickableIcons: false
   });

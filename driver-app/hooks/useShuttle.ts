@@ -6,7 +6,7 @@ import type { RouteRecord } from '../lib/types/route';
 import type { ShuttleRecord } from '../lib/types/shuttle';
 
 export function useShuttle() {
-  const { profile } = useDriverAuth();
+  const { profile, updateProfileLocally } = useDriverAuth();
   const [shuttle, setShuttle] = useState<ShuttleRecord | null>(null);
   const [route, setRoute] = useState<RouteRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,9 +50,22 @@ export function useShuttle() {
 
   const setOnline = async (online: boolean) => {
     if (!profile) return;
-    await update(ref(database, `users/drivers/${profile.uid}`), {
-      status: online ? 'online' : 'offline',
-    });
+    const prevStatus = profile.status;
+    const newStatus = online ? 'online' : 'offline';
+
+    // 1. Instantly update local profile state (optimistic)
+    updateProfileLocally({ status: newStatus });
+
+    try {
+      // 2. Synchronize to Firebase Realtime Database
+      await update(ref(database, `users/drivers/${profile.uid}`), {
+        status: newStatus,
+      });
+    } catch (error) {
+      // Revert if database write fails
+      updateProfileLocally({ status: prevStatus });
+      throw error;
+    }
   };
 
   const startTrip = async () => {
