@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { BusFront, CalendarClock, Users } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { colors, shadow } from '../../constants/theme';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ScreenHeader } from '../../components/ui/ScreenHeader';
@@ -16,7 +17,29 @@ export default function DriverDashboardScreen() {
   const { shuttle, route, loading, setOnline } = useShuttle();
   const { schedules, loading: scheduleLoading } = useDriverSchedule();
 
-  const isOnline = profile?.status === 'online';
+  const [optimisticOnline, setOptimisticOnline] = useState<boolean | null>(null);
+
+  // Immediate reactive state: optimistic state takes precedence until profile synchronizes
+  const isOnline = optimisticOnline !== null ? optimisticOnline : profile?.status === 'online';
+
+  useEffect(() => {
+    // When profile from Firebase changes, clear optimistic override
+    setOptimisticOnline(null);
+  }, [profile?.status]);
+
+  const handleToggleOnline = async (targetValue: boolean) => {
+    setOptimisticOnline(targetValue);
+    try {
+      await setOnline(targetValue);
+    } catch (err: any) {
+      setOptimisticOnline(null);
+      Alert.alert(
+        'Update Failed',
+        'Could not update your availability status. Please check your internet connection.',
+      );
+    }
+  };
+
   const tripActive = shuttle?.tripStatus === 'in_progress';
   const firstName = profile?.fullName?.trim().split(/\s+/)[0] || 'Driver';
   const nextSchedule = schedules[0];
@@ -35,7 +58,11 @@ export default function DriverDashboardScreen() {
       <View className="px-6">
         {/* Deliberately the largest interactive element on this screen — see
             Phase 3 design rationale: a driver needs zero-ambiguity status at a glance. */}
-        <View className="mb-6 rounded-3xl border border-border bg-surfaceCard p-5" style={shadow.card}>
+        <Pressable
+          className="mb-6 rounded-3xl border border-border bg-surfaceCard p-5"
+          style={shadow.card}
+          onPress={() => handleToggleOnline(!isOnline)}
+        >
           <View className="flex-row items-start justify-between gap-4">
             <View className="flex-1">
               <Text className="text-[11px] font-semibold uppercase tracking-widest text-primaryLight">
@@ -52,7 +79,7 @@ export default function DriverDashboardScreen() {
             </View>
             <Switch
               value={isOnline}
-              onValueChange={setOnline}
+              onValueChange={handleToggleOnline}
               trackColor={{ false: colors.borderStrong, true: colors.primaryLight }}
               thumbColor="#FFFFFF"
               ios_backgroundColor={colors.border}
@@ -65,7 +92,7 @@ export default function DriverDashboardScreen() {
               style={{ width: isOnline ? '100%' : '12%' }}
             />
           </View>
-        </View>
+        </Pressable>
 
         <SectionHeader
           title="Assigned shuttle"

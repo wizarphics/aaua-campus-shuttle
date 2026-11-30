@@ -8,7 +8,7 @@ import {
   signOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { get, ref, set } from 'firebase/database';
+import { get, onValue, ref, set } from 'firebase/database';
 import { PhoneAuthError, PhoneAuthVerifier } from '../components/PhoneAuthVerifier';
 import { auth, database, firebaseConfig } from '../lib/firebase';
 import type { DriverProfile } from '../lib/types/driver';
@@ -21,6 +21,7 @@ interface DriverAuthContextValue {
   requestOtp: (phone: string, fullName: string) => Promise<void>;
   confirmOtp: (code: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfileLocally: (updates: Partial<DriverProfile>) => void;
 }
 
 const DriverAuthContext = createContext<DriverAuthContextValue | undefined>(undefined);
@@ -45,7 +46,14 @@ export function DriverAuthProvider({ children }: { children: React.ReactNode }) 
   );
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    let profileUnsubscribe: (() => void) | null = null;
+
+    const authUnsubscribe = onAuthStateChanged(auth, (user) => {
+      if (profileUnsubscribe) {
+        profileUnsubscribe();
+        profileUnsubscribe = null;
+      }
+
       if (!user) {
         setFirebaseUser(null);
         setProfile(null);
@@ -53,23 +61,39 @@ export function DriverAuthProvider({ children }: { children: React.ReactNode }) 
         return;
       }
 
-      const snapshot = await get(ref(database, `users/drivers/${user.uid}`));
-      if (!snapshot.exists()) {
-        // Verified phone number but no driver record — shouldn't normally
-        // happen since confirmOtp() creates the record, but guard anyway.
-        setFirebaseUser(null);
-        setProfile(null);
-        setInitializing(false);
-        return;
-      }
-
       setFirebaseUser(user);
-      setProfile(snapshot.val() as DriverProfile);
-      setInitializing(false);
+
+      // Real-time listener: immediately syncs local profile with any changes
+      // to users/drivers/{uid} (e.g. online status, route assignment, approvals)
+      const driverRef = ref(database, `users/drivers/${user.uid}`);
+      profileUnsubscribe = onValue(
+        driverRef,
+        (snapshot) => {
+          if (snapshot.exists()) {
+            setProfile(snapshot.val() as DriverProfile);
+          } else {
+            setProfile(null);
+          }
+          setInitializing(false);
+        },
+        (error) => {
+          console.error('Driver profile listener error:', error);
+          setInitializing(false);
+        }
+      );
     });
 
-    return unsubscribe;
+    return () => {
+      if (profileUnsubscribe) {
+        profileUnsubscribe();
+      }
+      authUnsubscribe();
+    };
   }, []);
+
+  const updateProfileLocally = (updates: Partial<DriverProfile>) => {
+    setProfile((prev) => (prev ? { ...prev, ...updates } : null));
+  };
 
   const requestOtp = async (phone: string, fullName: string) => {
     if (!hasFirebaseConfig) {
@@ -208,7 +232,15 @@ export function DriverAuthProvider({ children }: { children: React.ReactNode }) 
 
   return (
     <DriverAuthContext.Provider
-      value={{ firebaseUser, profile, initializing, requestOtp, confirmOtp, logout }}
+      value={{
+        firebaseUser,
+        profile,
+        initializing,
+        requestOtp,
+        confirmOtp,
+        logout,
+        updateProfileLocally,
+      }}
     >
       {children}
       <PhoneAuthVerifier
