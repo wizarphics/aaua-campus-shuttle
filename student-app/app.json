@@ -17,18 +17,21 @@
       "package": "ng.edu.aaua.shuttle.student",
       "config": {
         "googleMaps": {
-          "apiKey": "AIzaSyBTGMm0HCnmiTRZR8iqm1QSofICv72zg4M"
+          "apiKey": "AIzaSyBURA5RxjaUWVm5sLrmUubZzTv9vwmUsNg"
         }
       }
     },
     "extra": {
       "router": {
-        "origin": false
+        "origin": false,
+        "asyncRoutes": {
+          "web": true
+        }
       },
       "eas": {
-        "projectId": "5dde292c-8bf0-49d2-9eaa-4a762ed1ce0b"
+        "projectId": "39c939a7-f3fc-423b-bb14-a4f487643994"
       }
     },
-    "owner": "segunolatunjis-team"
+    "owner": "wizarphics"
   }
 }

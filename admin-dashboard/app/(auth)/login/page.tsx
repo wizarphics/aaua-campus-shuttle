@@ -28,7 +28,9 @@ export default function LoginPage() {
       await login(email, password);
       router.replace('/');
     } catch (err) {
-      setError('Incorrect email or password.');
+      setError(err instanceof Error && err.message
+        ? err.message
+        : 'Incorrect email or password.');
     } finally {
       setSubmitting(false);
     }

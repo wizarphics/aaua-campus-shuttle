@@ -1,7 +1,8 @@
 import '../global.css';
 import { Slot, useRouter, useSegments } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { DriverAuthProvider, useDriverAuth } from '../hooks/useDriverAuth';
 import { colors } from '../constants/theme';
 
@@ -36,11 +37,18 @@ function RootNavigation() {
     }
   }, [firebaseUser, profile, initializing, segments]);
 
-  if (initializing) {
-    return <View style={{ flex: 1, backgroundColor: colors.primary }} />;
-  }
-
-  return <Slot />;
+  return (
+    <>
+      <StatusBar style={initializing ? 'light' : 'dark'} />
+      {initializing ? (
+        <View className="flex-1 items-center justify-center bg-primary">
+          <ActivityIndicator color={colors.accent} size="large" />
+        </View>
+      ) : (
+        <Slot />
+      )}
+    </>
+  );
 }
 
 export default function RootLayout() {

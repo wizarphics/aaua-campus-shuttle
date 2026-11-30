@@ -1,10 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'expo-router';
+import { ArrowRight, MailCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { AuthShell } from '../../components/layout/AuthShell';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
+import { colors, shadow } from '../../constants/theme';
 import { useAuth } from '../../hooks/useAuth';
 import { forgotPasswordSchema, type ForgotPasswordFormData } from '../../lib/validators/auth';
 
@@ -38,52 +41,54 @@ export default function ForgotPasswordScreen() {
   if (sent) {
     return (
       <View className="flex-1 items-center justify-center bg-surface px-6">
-        <Text className="mb-2 text-xl font-medium text-textPrimary">Check your email</Text>
-        <Text className="mb-8 text-center text-sm text-textSecondary">
+        <View className="h-16 w-16 items-center justify-center rounded-3xl bg-primarySoft" style={shadow.card}>
+          <MailCheck size={30} color={colors.primary} />
+        </View>
+        <Text className="mt-5 text-xl font-semibold text-textPrimary">Check your email</Text>
+        <Text className="mt-2 max-w-[300px] text-center text-sm leading-5 text-textSecondary">
           If an account exists for that address, we've sent a link to reset your password.
         </Text>
         <Link href="/(auth)/login" asChild>
-          <Text className="text-sm font-medium text-primary">Back to login</Text>
+          <Text className="mt-8 text-sm font-semibold text-primary">Back to login</Text>
         </Link>
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-surface"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView contentContainerClassName="flex-grow justify-center px-6 py-10">
-        <Text className="mb-2 text-xl font-medium text-textPrimary">Reset your password</Text>
-        <Text className="mb-8 text-sm text-textSecondary">
-          Enter the email you registered with and we'll send you a reset link.
-        </Text>
-
-        <Controller
-          control={control}
-          name="email"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextField
-              label="Email"
-              placeholder="name@student.aaua.edu.ng"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              value={value}
-              error={errors.email?.message}
-            />
-          )}
-        />
-
-        <Button label="Send reset link" onPress={handleSubmit(onSubmit)} loading={submitting} />
-
+    <AuthShell
+      title="Reset your password"
+      subtitle="Enter your registered email and we'll send you a reset link."
+      footer={
         <Link href="/(auth)/login" asChild>
-          <Text className="mt-6 text-center text-sm font-medium text-primary">Back to login</Text>
+          <Text className="text-center text-sm font-semibold text-primary">Back to login</Text>
         </Link>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      }
+    >
+      <Controller
+        control={control}
+        name="email"
+        render={({ field: { onChange, onBlur, value } }) => (
+          <TextField
+            label="Email"
+            placeholder="name@student.aaua.edu.ng"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            onBlur={onBlur}
+            onChangeText={onChange}
+            value={value}
+            error={errors.email?.message}
+          />
+        )}
+      />
+
+      <Button
+        label="Send reset link"
+        onPress={handleSubmit(onSubmit)}
+        loading={submitting}
+        icon={<ArrowRight size={18} color="#FFFFFF" />}
+      />
+    </AuthShell>
   );
 }

@@ -13,6 +13,11 @@ import { database } from '../lib/firebase';
 export function useLocationBroadcast(shuttleId: string | null, active: boolean) {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [broadcasting, setBroadcasting] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState<{
+    lat: number;
+    lng: number;
+    updatedAt: number;
+  } | null>(null);
   const subscriptionRef = useRef<Location.LocationSubscription | null>(null);
 
   useEffect(() => {
@@ -34,11 +39,15 @@ export function useLocationBroadcast(shuttleId: string | null, active: boolean) 
           distanceInterval: 15, // meters — avoids flooding RTDB with tiny jitter updates
         },
         (position) => {
-          update(ref(database, `shuttles/${shuttleId}/currentLocation`), {
+          const fix = {
             lat: position.coords.latitude,
             lng: position.coords.longitude,
             updatedAt: Date.now(),
-          });
+          };
+          // Update the local marker immediately; the RTDB round-trip is only
+          // needed for the student app and normally takes a few seconds.
+          if (!cancelled) setCurrentLocation(fix);
+          update(ref(database, `shuttles/${shuttleId}/currentLocation`), fix);
         }
       );
 
@@ -58,8 +67,9 @@ export function useLocationBroadcast(shuttleId: string | null, active: boolean) 
       subscriptionRef.current?.remove();
       subscriptionRef.current = null;
       setBroadcasting(false);
+      setCurrentLocation(null);
     };
   }, [active, shuttleId]);
 
-  return { broadcasting, permissionDenied };
+  return { broadcasting, permissionDenied, currentLocation };
 }

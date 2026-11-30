@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'expo-router';
+import { ArrowRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
+import { AuthShell } from '../../components/layout/AuthShell';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
 import { useAuth } from '../../hooks/useAuth';
@@ -39,66 +41,69 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-surface"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView contentContainerClassName="flex-grow justify-center px-6 py-10">
-        <View className="mb-10 items-center">
-          <View className="mb-4 h-16 w-16 items-center justify-center rounded-full bg-primary">
-            <Text className="text-sm font-medium text-accent">AAUA</Text>
+    <AuthShell
+      title="Welcome back"
+      subtitle="Log in to find your next campus shuttle."
+      footer={
+        <View className="items-center gap-3">
+          <View className="flex-row justify-center">
+            <Text className="text-sm text-textSecondary">New student? </Text>
+            <Link href="/(auth)/register" asChild>
+              <Text className="text-sm font-semibold text-primary">Create an account</Text>
+            </Link>
           </View>
-          <Text className="text-xl font-medium text-textPrimary">Campus shuttle</Text>
-          <Text className="mt-1 text-sm text-textSecondary">Akungba-Akoko</Text>
         </View>
+      }
+    >
+      <Controller
+        control={control}
+        name="email"
+        render={({ field: { onChange, onBlur, value } }) => (
+          <TextField
+            label="Email"
+            placeholder="name@student.aaua.edu.ng"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            onBlur={onBlur}
+            onChangeText={onChange}
+            value={value}
+            error={errors.email?.message}
+          />
+        )}
+      />
 
-        <Controller
-          control={control}
-          name="email"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextField
-              label="Email"
-              placeholder="name@student.aaua.edu.ng"
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              onBlur={onBlur}
-              onChangeText={onChange}
-              value={value}
-              error={errors.email?.message}
-            />
-          )}
-        />
+      <Controller
+        control={control}
+        name="password"
+        render={({ field: { onChange, onBlur, value } }) => (
+          <TextField
+            label="Password"
+            placeholder="••••••••"
+            secureTextEntry
+            onBlur={onBlur}
+            onChangeText={onChange}
+            value={value}
+            error={errors.password?.message}
+          />
+        )}
+      />
 
-        <Controller
-          control={control}
-          name="password"
-          render={({ field: { onChange, onBlur, value } }) => (
-            <TextField
-              label="Password"
-              placeholder="••••••••"
-              secureTextEntry
-              onBlur={onBlur}
-              onChangeText={onChange}
-              value={value}
-              error={errors.password?.message}
-            />
-          )}
-        />
-
+      <View className="mb-6 items-end">
         <Link href="/(auth)/forgot-password" asChild>
-          <Text className="mb-6 text-right text-sm text-primary">Forgot password?</Text>
+          <Text className="text-xs font-semibold text-primary">Forgot password?</Text>
         </Link>
+      </View>
 
-        <Button label="Log in" onPress={handleSubmit(onSubmit)} loading={submitting} />
-
-        <View className="mt-6 flex-row justify-center">
-          <Text className="text-sm text-textSecondary">New student? </Text>
-          <Link href="/(auth)/register" asChild>
-            <Text className="text-sm font-medium text-primary">Register</Text>
-          </Link>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Button
+        label="Log in"
+        onPress={handleSubmit(onSubmit)}
+        loading={submitting}
+        icon={<ArrowRight size={18} color="#FFFFFF" />}
+      />
+      <Text className="mt-4 text-center text-[11px] text-textSecondary">
+        Transport made simple for AAUA students.
+      </Text>
+    </AuthShell>
   );
 }

@@ -3,8 +3,8 @@ import { initializeAuth, getReactNativePersistence, getAuth, type Auth } from 'f
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
 import { getDatabase } from 'firebase/database';
 
-// Exported (not just used internally) because FirebaseRecaptchaVerifierModal
-// needs the raw config object to render its verification web view.
+// Exported so the WebView phone-auth verifier and the JS SDK auth instance
+// use the same configuration.
 export const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
