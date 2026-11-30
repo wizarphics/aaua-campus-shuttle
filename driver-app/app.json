@@ -21,6 +21,11 @@
     },
     "android": {
       "package": "ng.edu.aaua.shuttle.driver",
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyBURA5RxjaUWVm5sLrmUubZzTv9vwmUsNg"
+        }
+      },
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
@@ -28,11 +33,15 @@
     },
     "extra": {
       "router": {
-        "origin": false
+        "origin": false,
+        "asyncRoutes": {
+          "web": true
+        }
       },
       "eas": {
-        "projectId": "a2be5f89-1796-4f49-9514-96f641dd7373"
+        "projectId": "fcd4fc64-673f-4669-b4de-9ed1004dac18"
       }
-    }
+    },
+    "owner": "wizarphics"
   }
 }

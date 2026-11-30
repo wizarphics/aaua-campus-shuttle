@@ -1,5 +1,7 @@
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import { Button } from '../components/ui/Button';
+import { StatusChip } from '../components/ui/StatusChip';
+import { AuthShell } from '../components/layout/AuthShell';
 import { useDriverAuth } from '../hooks/useDriverAuth';
 
 // Shown when approvalStatus is "pending" or "rejected" (Addendum 1, Section 2).
@@ -10,32 +12,38 @@ export default function PendingApprovalScreen() {
   const isRejected = profile?.approvalStatus === 'rejected';
 
   return (
-    <View className="flex-1 items-center justify-center bg-surface px-6">
-      <View className="mb-6 h-16 w-16 items-center justify-center rounded-full bg-primary">
-        <Text className="text-sm font-medium text-accent">AAUA</Text>
-      </View>
-
-      <Text className="mb-2 text-center text-xl font-medium text-textPrimary">
-        {isRejected ? 'Account not approved' : 'Your account is under review'}
-      </Text>
-
-      <Text className="mb-8 text-center text-sm text-textSecondary">
-        {isRejected
+    <AuthShell
+      title={isRejected ? 'Account not approved' : 'Your account is under review'}
+      subtitle={
+        isRejected
           ? "Your driver account wasn't approved. Contact transport administration for details."
-          : "Thanks, " +
-            (profile?.fullName ?? '') +
-            ". Transport administration needs to confirm your details before you can start driving. This usually doesn't take long."}
-      </Text>
-
-      <Button
-        label="Contact transport office"
-        variant="secondary"
-        onPress={() => Linking.openURL('tel:+2340000000000')}
-      />
-
-      <Text className="mt-6 text-sm text-primary" onPress={logout}>
-        Log out
-      </Text>
-    </View>
+          : `Thanks, ${profile?.fullName ?? 'driver'}. Transport administration needs to confirm your details before you can start driving. This usually doesn't take long.`
+      }
+      footer={
+        <View className="gap-4">
+          <Button
+            label="Contact transport office"
+            variant="secondary"
+            onPress={() => Linking.openURL('tel:+2340000000000')}
+          />
+          <Pressable onPress={logout} accessibilityRole="button">
+            <Text className="text-center text-sm font-semibold text-textSecondary">Log out</Text>
+          </Pressable>
+        </View>
+      }
+    >
+      <View className="items-center">
+        <StatusChip
+          label={isRejected ? 'Not approved' : 'Pending review'}
+          tone={isRejected ? 'danger' : 'warning'}
+        />
+        <Text className="mt-5 text-sm font-semibold text-textPrimary">What happens next</Text>
+        <Text className="mt-2 text-center text-sm leading-5 text-textSecondary">
+          {isRejected
+            ? 'Reach out to the transport office to resolve the issue, then sign in again.'
+            : 'Once approved, you can go online, start trips, and share your live location with students.'}
+        </Text>
+      </View>
+    </AuthShell>
   );
 }

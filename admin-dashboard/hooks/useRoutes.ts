@@ -41,10 +41,28 @@ export function useRoutes() {
   };
 
   const saveRoute = async (id: string | null, name: string, stopNames: string[]) => {
+    // Keep any coordinates already pinned for a stop when its name/order is
+    // edited, otherwise every admin edit would wipe the live map's route line.
+    const keyFor = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+    const previousStops = id ? (routes.find((route) => route.id === id)?.stops ?? []) : [];
+    const pinnedByKey = new Map(
+      previousStops
+        .filter((stop) => stop.lat !== null && stop.lng !== null)
+        .map((stop) => [keyFor(stop.name), { lat: stop.lat, lng: stop.lng }])
+    );
+
     const stops: RouteStop[] = stopNames
       .map((raw) => raw.trim())
       .filter(Boolean)
-      .map((stopName, index) => ({ order: index + 1, name: stopName, lat: null, lng: null }));
+      .map((stopName, index) => {
+        const pinned = pinnedByKey.get(keyFor(stopName));
+        return {
+          order: index + 1,
+          name: stopName,
+          lat: pinned?.lat ?? null,
+          lng: pinned?.lng ?? null,
+        };
+      });
 
     if (id) {
       await update(ref(database, `routes/${id}`), { name, stops });

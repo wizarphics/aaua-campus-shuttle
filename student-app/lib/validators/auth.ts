@@ -17,7 +17,11 @@ export const registerSchema = z
     phone: z
       .string()
       .trim()
-      .regex(/^(\+234|0)[789][01]\d{8}$/, 'Enter a valid Nigerian phone number'),
+      .transform((val) => val.replace(/[\s()-]/g, ''))
+      .refine(
+        (val) => /^(?:\+?234|0)[789]\d{9}$/.test(val) || /^(?:\+?234|0)\d{10}$/.test(val) || /^0[0-9]{10}$/.test(val),
+        'Enter a valid Nigerian phone number (e.g. 08012345678 or +234...)',
+      ),
     password: z.string().min(6, 'Password must be at least 6 characters'),
     confirmPassword: z.string(),
   })

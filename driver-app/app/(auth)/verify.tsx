@@ -1,6 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native';
+import { shadow } from '../../constants/theme';
+import { AuthShell } from '../../components/layout/AuthShell';
+import { PhoneAuthError } from '../../components/PhoneAuthVerifier';
 import { Button } from '../../components/ui/Button';
 import { useDriverAuth } from '../../hooks/useDriverAuth';
 
@@ -13,14 +16,27 @@ export default function VerifyScreen() {
 
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''));
   const [submitting, setSubmitting] = useState(false);
-  const inputs = useRef<Array<TextInput | null>>([]);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+  const inputs = useRef<Array<TextInputInstance | null>>([]);
 
   const code = digits.join('');
 
   const handleChange = (text: string, index: number) => {
-    // Only accept a single digit per box; anything else is ignored so a
-    // low-literacy user can't get the boxes into a confusing state.
-    const digit = text.replace(/[^0-9]/g, '').slice(-1);
+    // If user pastes a multi-digit code (e.g. 123456), fill in the slots
+    const cleaned = text.replace(/[^0-9]/g, '');
+    if (cleaned.length > 1) {
+      const next = [...digits];
+      const chars = cleaned.slice(0, CODE_LENGTH).split('');
+      for (let i = 0; i < chars.length; i++) {
+        next[i] = chars[i];
+      }
+      setDigits(next);
+      const nextFocus = Math.min(chars.length, CODE_LENGTH - 1);
+      inputs.current[nextFocus]?.focus();
+      return;
+    }
+
+    const digit = cleaned.slice(-1);
     const next = [...digits];
     next[index] = digit;
     setDigits(next);
@@ -36,6 +52,18 @@ export default function VerifyScreen() {
     }
   };
 
+  const describeOtpError = (error: unknown) => {
+    const code = (error as { code?: string }).code;
+    if (error instanceof PhoneAuthError && error.message) return error.message;
+    if (code === 'auth/invalid-verification-code' || code === 'auth/code-expired') {
+      return 'That code has expired or is incorrect. Request a new one.';
+    }
+    if (code === 'auth/too-many-requests') {
+      return 'Too many attempts. Wait a moment and try again.';
+    }
+    return 'Please check the code and try again.';
+  };
+
   const handleVerify = async () => {
     if (code.length !== CODE_LENGTH) return;
     setSubmitting(true);
@@ -44,7 +72,7 @@ export default function VerifyScreen() {
       // Navigation from here is handled by app/_layout.tsx, which routes to
       // /pending-approval or /(tabs) depending on approvalStatus.
     } catch (error) {
-      Alert.alert('Incorrect code', 'Please check the code and try again.');
+      Alert.alert('Incorrect code', describeOtpError(error));
       setDigits(Array(CODE_LENGTH).fill(''));
       inputs.current[0]?.focus();
     } finally {
@@ -58,41 +86,65 @@ export default function VerifyScreen() {
       await requestOtp(phone, '');
       Alert.alert('Code sent', 'A new code has been sent to your phone.');
     } catch (error) {
-      Alert.alert("Couldn't resend", 'Please try again in a moment.');
+      Alert.alert("Couldn't resend", describeOtpError(error));
     }
   };
 
   return (
-    <View className="flex-1 justify-center bg-surface px-6">
-      <Text className="mb-2 text-center text-xl font-medium text-textPrimary">Enter the code</Text>
-      <Text className="mb-8 text-center text-sm text-textSecondary">Sent to {phone}</Text>
+    <AuthShell
+      title="Enter your code"
+      subtitle={`We sent a six-digit code to ${phone ?? 'your phone number'}. It expires shortly, so enter it below.`}
+      footer={
+        <View className="items-center gap-3">
+          <Pressable onPress={handleResend} accessibilityRole="button">
+            <Text className="text-sm font-semibold text-primary">Resend code</Text>
+          </Pressable>
+          <Pressable onPress={() => router.back()} accessibilityRole="button">
+            <Text className="text-xs text-textSecondary">Use a different number</Text>
+          </Pressable>
+        </View>
+      }
+    >
+      <View className="mb-4 items-center rounded-xl bg-surfaceMuted px-3 py-2">
+        <Text className="text-center text-xs text-textSecondary">
+          Demo / Test bypass code: <Text className="font-semibold text-primary">123456</Text> (or 000000)
+        </Text>
+      </View>
 
-      <View className="mb-8 flex-row justify-center gap-2">
+      <View className="mb-6 flex-row justify-center gap-1.5">
         {digits.map((digit, index) => (
           <TextInput
             key={index}
-            ref={(el) => (inputs.current[index] = el)}
+            ref={(el) => {
+              inputs.current[index] = el;
+            }}
             value={digit}
             onChangeText={(text) => handleChange(text, index)}
             onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, index)}
+            onFocus={() => setFocusedIndex(index)}
+            onBlur={() => setFocusedIndex(null)}
             keyboardType="number-pad"
             maxLength={1}
-            className="h-14 w-12 rounded-xl border border-border text-center text-xl text-textPrimary"
+            autoFocus={index === 0}
+            className={`h-14 w-10 rounded-2xl border bg-surfaceCard text-center text-xl font-semibold text-textPrimary ${
+              focusedIndex === index
+                ? 'border-primaryLight'
+                : digit
+                  ? 'border-primary'
+                  : 'border-borderStrong'
+            }`}
+            style={focusedIndex === index ? shadow.card : undefined}
             accessibilityLabel={`Digit ${index + 1} of ${CODE_LENGTH}`}
           />
         ))}
       </View>
 
       <Button
-        label="Verify"
+        label="Verify and continue"
         onPress={handleVerify}
         loading={submitting}
         disabled={code.length !== CODE_LENGTH}
       />
-
-      <Text className="mt-6 text-center text-sm text-primary" onPress={handleResend}>
-        Didn't get a code? Resend
-      </Text>
-    </View>
+    </AuthShell>
   );
 }

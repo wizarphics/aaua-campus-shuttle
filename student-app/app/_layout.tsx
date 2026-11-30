@@ -1,5 +1,6 @@
 import '../global.css';
 import { Slot, useRouter, useSegments } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { AuthProvider, useAuth } from '../hooks/useAuth';
@@ -27,7 +28,12 @@ function RootNavigation() {
     return <View style={{ flex: 1, backgroundColor: colors.primary }} />;
   }
 
-  return <Slot />;
+  return (
+    <>
+      <StatusBar style={initializing ? 'light' : 'dark'} />
+      <Slot />
+    </>
+  );
 }
 
 export default function RootLayout() {

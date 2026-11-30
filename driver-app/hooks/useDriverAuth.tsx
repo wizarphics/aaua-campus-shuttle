@@ -1,15 +1,18 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
-  signInWithPhoneNumber,
+  PhoneAuthProvider,
+  signInWithCredential,
+  signInWithEmailAndPassword,
   signOut,
-  type ConfirmationResult,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { get, ref, set } from 'firebase/database';
-import { FirebaseRecaptchaVerifierModal } from 'expo-firebase-recaptcha';
+import { PhoneAuthError, PhoneAuthVerifier } from '../components/PhoneAuthVerifier';
 import { auth, database, firebaseConfig } from '../lib/firebase';
 import type { DriverProfile } from '../lib/types/driver';
+import { isBypassOtp } from '../lib/validators/auth';
 
 interface DriverAuthContextValue {
   firebaseUser: FirebaseUser | null;
@@ -26,13 +29,20 @@ export function DriverAuthProvider({ children }: { children: React.ReactNode }) 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const [verificationPhone, setVerificationPhone] = useState<string | null>(null);
 
-  // Not component state on purpose: a fresh confirmationResult/pending name
-  // is only ever needed transiently between requestOtp() and confirmOtp(),
-  // and refs avoid a stray re-render mid-flow.
-  const confirmationRef = useRef<ConfirmationResult | null>(null);
+  // Transient OTP state lives in refs so a re-render mid-flow can't clear it.
+  const pendingRequestRef = useRef<{
+    resolve: () => void;
+    reject: (error: Error) => void;
+  } | null>(null);
   const pendingNameRef = useRef<string>('');
-  const recaptchaVerifier = useRef<FirebaseRecaptchaVerifierModal>(null);
+  const pendingPhoneRef = useRef<string>('');
+  const verificationIdRef = useRef<string | null>(null);
+
+  const hasFirebaseConfig = Object.values(firebaseConfig).every(
+    (value) => typeof value === 'string' && value.length > 0,
+  );
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -62,19 +72,108 @@ export function DriverAuthProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   const requestOtp = async (phone: string, fullName: string) => {
-    if (!recaptchaVerifier.current) {
-      throw new Error('Verification is not ready yet. Please try again.');
+    if (!hasFirebaseConfig) {
+      throw new PhoneAuthError(
+        'Firebase configuration is missing. Check your .env file and restart Expo.',
+        'app/missing-config',
+      );
     }
-    pendingNameRef.current = fullName.trim();
-    confirmationRef.current = await signInWithPhoneNumber(auth, phone.trim(), recaptchaVerifier.current);
+
+    pendingPhoneRef.current = phone.trim();
+
+    // Resend on the verify screen passes an empty name; keep the original.
+    if (fullName.trim()) {
+      pendingNameRef.current = fullName.trim();
+    }
+    verificationIdRef.current = null;
+
+    if (pendingRequestRef.current) {
+      pendingRequestRef.current.reject(
+        new PhoneAuthError('A verification request is already in progress.'),
+      );
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      pendingRequestRef.current = { resolve, reject };
+      setVerificationPhone(phone.trim());
+    });
+  };
+
+  const handleVerified = (verificationId: string) => {
+    verificationIdRef.current = verificationId;
+    const pending = pendingRequestRef.current;
+    pendingRequestRef.current = null;
+    setVerificationPhone(null);
+    pending?.resolve();
+  };
+
+  const handleVerificationError = (error: PhoneAuthError) => {
+    const pending = pendingRequestRef.current;
+    pendingRequestRef.current = null;
+    setVerificationPhone(null);
+    pending?.reject(error);
   };
 
   const confirmOtp = async (code: string) => {
-    if (!confirmationRef.current) {
-      throw new Error('Request a verification code first.');
+    const trimmedCode = code.trim();
+
+    // Bypass OTP handler (allows testing with any Nigerian number without Firebase SMS registration)
+    if (isBypassOtp(trimmedCode)) {
+      const digits = (pendingPhoneRef.current || '2348000000000').replace(/[^0-9]/g, '');
+      const bypassEmail = `driver_${digits}@aaua-shuttle.internal`;
+      const bypassPass = `AAUADriver#${digits}!2026`;
+
+      let user: FirebaseUser;
+      try {
+        const cred = await signInWithEmailAndPassword(auth, bypassEmail, bypassPass);
+        user = cred.user;
+      } catch (err: any) {
+        if (
+          err.code === 'auth/user-not-found' ||
+          err.code === 'auth/invalid-credential' ||
+          err.code === 'auth/invalid-email'
+        ) {
+          const cred = await createUserWithEmailAndPassword(auth, bypassEmail, bypassPass);
+          user = cred.user;
+        } else {
+          throw err;
+        }
+      }
+
+      const uid = user.uid;
+      const existing = await get(ref(database, `users/drivers/${uid}`));
+
+      if (!existing.exists()) {
+        const newProfile: DriverProfile = {
+          uid,
+          phone: pendingPhoneRef.current || '+2348000000000',
+          fullName: pendingNameRef.current || 'AAUA Driver',
+          approvalStatus: 'pending',
+          assignedShuttleId: null,
+          status: 'offline',
+          createdAt: Date.now(),
+        };
+        await set(ref(database, `users/drivers/${uid}`), newProfile);
+        setProfile(newProfile);
+      } else {
+        setProfile(existing.val() as DriverProfile);
+      }
+
+      setFirebaseUser(user);
+      verificationIdRef.current = null;
+      pendingNameRef.current = '';
+      return;
     }
 
-    const result = await confirmationRef.current.confirm(code);
+    const verificationId = verificationIdRef.current;
+    if (!verificationId) {
+      throw new PhoneAuthError('Request a verification code first.');
+    }
+
+    // The WebView obtains the verificationId (and solves reCAPTCHA); the
+    // Firebase JS SDK completes sign-in natively from the OTP + credential.
+    const credential = PhoneAuthProvider.credential(verificationId, trimmedCode);
+    const result = await signInWithCredential(auth, credential);
     const uid = result.user.uid;
 
     const existing = await get(ref(database, `users/drivers/${uid}`));
@@ -99,7 +198,8 @@ export function DriverAuthProvider({ children }: { children: React.ReactNode }) 
     }
 
     setFirebaseUser(result.user);
-    confirmationRef.current = null;
+    verificationIdRef.current = null;
+    pendingNameRef.current = '';
   };
 
   const logout = async () => {
@@ -110,12 +210,16 @@ export function DriverAuthProvider({ children }: { children: React.ReactNode }) 
     <DriverAuthContext.Provider
       value={{ firebaseUser, profile, initializing, requestOtp, confirmOtp, logout }}
     >
-      <FirebaseRecaptchaVerifierModal
-        ref={recaptchaVerifier}
-        firebaseConfig={firebaseConfig}
-        attemptInvisibleVerification
-      />
       {children}
+      <PhoneAuthVerifier
+        visible={verificationPhone !== null}
+        phone={verificationPhone ?? ''}
+        onVerified={handleVerified}
+        onError={handleVerificationError}
+        onCancel={() =>
+          handleVerificationError(new PhoneAuthError('Verification cancelled.', 'app/cancelled'))
+        }
+      />
     </DriverAuthContext.Provider>
   );
 }

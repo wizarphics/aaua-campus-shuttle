@@ -12,6 +12,7 @@ import {
   CalendarClock,
   Bell,
   BarChart3,
+  Map as MapIcon,
   LogOut,
 } from 'lucide-react';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { href: '/schedules', label: 'Schedules', icon: CalendarClock },
   { href: '/notifications', label: 'Notifications', icon: Bell },
   { href: '/reports', label: 'Reports', icon: BarChart3 },
+  { href: '/map-test', label: 'Map test', icon: MapIcon },
 ];
 
 export function Sidebar() {
