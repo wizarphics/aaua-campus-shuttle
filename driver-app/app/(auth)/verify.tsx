@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, Text, TextInput, View, type TextInputInstance } from 'react-native';
-import { shadow } from '../../constants/theme';
 import { AuthShell } from '../../components/layout/AuthShell';
 import { PhoneAuthError } from '../../components/PhoneAuthVerifier';
 import { Button } from '../../components/ui/Button';
@@ -128,12 +127,11 @@ export default function VerifyScreen() {
             autoFocus={index === 0}
             className={`h-14 w-10 rounded-2xl border bg-surfaceCard text-center text-xl font-semibold text-textPrimary ${
               focusedIndex === index
-                ? 'border-primaryLight'
+                ? 'border-2 border-primaryLight bg-white'
                 : digit
                   ? 'border-primary'
                   : 'border-borderStrong'
             }`}
-            style={focusedIndex === index ? shadow.card : undefined}
             accessibilityLabel={`Digit ${index + 1} of ${CODE_LENGTH}`}
           />
         ))}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Text, TextInput, type TextInputProps, View } from 'react-native';
-import { colors, shadow } from '../../constants/theme';
+import { colors } from '../../constants/theme';
 
 interface TextFieldProps extends TextInputProps {
   label: string;
@@ -29,7 +29,6 @@ export function TextField({
       <Text className="mb-2 text-sm font-semibold text-textPrimary">{label}</Text>
       <View
         className={`w-full rounded-2xl border bg-surfaceCard ${borderClass}`}
-        style={focused ? shadow.card : undefined}
       >
         <TextInput
           className="w-full px-4 py-3.5 text-base text-textPrimary"
